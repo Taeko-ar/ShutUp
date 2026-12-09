@@ -4,7 +4,7 @@
 ## Notes-esES: Silencia el spam de inicio de los addons y oculta botones del minimapa. Escribe /shutup
 ## Notes-esMX: Silencia el spam de inicio de los addons y oculta botones del minimapa. Escribe /shutup
 ## Author: Taeko
-## Version: 0.9.6
+## Version: 0.9.7
 ## X-Category: Chat & Communication
 ## SavedVariables: ShutUpDB
 ## IconTexture: Interface\Icons\Spell_Shadow_ImpPhaseShift
