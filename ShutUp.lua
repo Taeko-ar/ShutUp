@@ -1,5 +1,6 @@
 -- ShutUp: silences addon startup messages in chat, keeps them in lists, and hides chosen minimap buttons.
--- The window uses the same flat dark style as TUF. /shutup or the minimap button opens it.
+-- The window uses the same flat dark style as TUF, or Blizzard's own look when TUF is missing or disabled.
+-- /shutup or the minimap button opens it.
 
 local addonName, ns = ...
 local L = ns.L
@@ -181,11 +182,28 @@ local function setHidden(item, hide)
 end
 
 -- Style helpers (copied from TUF Core.lua) -----------------------------------------------------------
+-- TUF's flat dark look only when TUF will load (installed and enabled); otherwise Blizzard's templates and borders.
+-- ShutUp loads first, so this asks the addon list, not IsAddOnLoaded.
+
+local tufFound, _, _, _, tufLoadable = pcall((C_AddOns or _G).GetAddOnInfo, "TUF")
+local TUF = tufFound and tufLoadable and true or false
 
 local BORDER, BORDER_HOVER = { 0.25, 0.25, 0.28, 1 }, { 0.6, 0.6, 0.65, 1 }
+local DIALOG = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+  edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32, edgeSize = 32,
+  insets = { left = 11, right = 12, top = 12, bottom = 11 } }
+local INSET = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+  edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 16,
+  insets = { left = 4, right = 4, top = 4, bottom = 4 } }
 
--- Flat dark box with a 1 px border.
+-- Flat dark box with a 1 px border. Without TUF: a tooltip border on a dark background.
 local function flat(f, r, g, b, a)
+  if not TUF then
+    f:SetBackdrop(INSET)
+    f:SetBackdropColor(0, 0, 0, 0.6)
+    f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
+    return
+  end
   f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
   f:SetBackdropColor(r or 0.04, g or 0.04, b or 0.05, a or 0.94)
   f:SetBackdropBorderColor(unpack(BORDER))
@@ -195,8 +213,31 @@ local function text(parent, template)
   return parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
 end
 
--- Small flat button with a centered label.
+-- Window background: flat with TUF, Blizzard's dialog border without it.
+local function window(f)
+  if TUF then return flat(f, 0.04, 0.04, 0.05, 0.97) end
+  f:SetBackdrop(DIALOG)
+end
+
+-- Single-line text box: flat with TUF, Blizzard's input box without it.
+local function editBox(parent)
+  local e = CreateFrame("EditBox", nil, parent, TUF and "BackdropTemplate" or "InputBoxTemplate")
+  if TUF then flat(e, 0.08, 0.08, 0.09, 1) end
+  return e
+end
+
+-- Small flat button with a centered label (Blizzard's red button without TUF).
 local function button(parent, label, w, h, onClick)
+  if not TUF then
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(w, h or 20)
+    b:SetNormalFontObject("GameFontNormalSmall")
+    b:SetHighlightFontObject("GameFontHighlightSmall")
+    b:SetText(label)
+    b.text = b:GetFontString()
+    b:SetScript("OnClick", onClick)
+    return b
+  end
   local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
   flat(b, 0.08, 0.08, 0.09, 1)
   b:SetSize(w, h or 20)
@@ -211,6 +252,12 @@ end
 
 -- Flat close button for the top right corner.
 local function closeButton(parent)
+  if not TUF then
+    local c = CreateFrame("Button", nil, parent, "UIPanelCloseButton")
+    c:SetSize(24, 24)
+    c:SetPoint("TOPRIGHT", -6, -6)
+    return
+  end
   local b = button(parent, "", 20, 20, function() parent:Hide() end)
   b:SetPoint("TOPRIGHT", -4, -4)
   for _, angle in ipairs({ 45, -45 }) do
@@ -297,11 +344,11 @@ f:SetScript("OnDragStop", function(self)
   db.pos = { point, x, y }
 end)
 f:Hide()
-flat(f, 0.04, 0.04, 0.05, 0.97)
+window(f)
 tinsert(UISpecialFrames, "ShutUpFrame") -- Esc closes it
 
 local title = text(f, "GameFontNormal")
-title:SetPoint("TOP", 0, -8)
+title:SetPoint("TOP", 0, TUF and -8 or -14) -- below the dialog border
 title:SetText("ShutUp")
 title:SetTextColor(1, 1, 1)
 closeButton(f)
@@ -349,10 +396,10 @@ local function panel(name, title, w, h)
   p:SetScript("OnDragStart", p.StartMoving)
   p:SetScript("OnDragStop", p.StopMovingOrSizing)
   p:Hide()
-  flat(p, 0.04, 0.04, 0.05, 0.97)
+  window(p)
   tinsert(UISpecialFrames, name)
   local t = text(p, "GameFontNormal")
-  t:SetPoint("TOP", 0, -8)
+  t:SetPoint("TOP", 0, TUF and -8 or -14)
   t:SetText(title)
   t:SetTextColor(1, 1, 1)
   closeButton(p)
@@ -436,7 +483,7 @@ local NONE = { "|cff808080" .. L["None."] .. "|r" }
 -- Confirmation dialog, copied from TUF ns.confirm (Core.lua): onAccept() runs on Accept or Enter,
 -- Esc or Cancel closes it. One at a time: a new question replaces the old one.
 local dlg = CreateFrame("Frame", "ShutUpDialog", UIParent, "BackdropTemplate")
-flat(dlg, 0.04, 0.04, 0.05, 0.97)
+window(dlg)
 dlg:SetFrameStrata("FULLSCREEN_DIALOG")
 dlg:SetToplevel(true)
 dlg:SetWidth(360)
@@ -453,8 +500,10 @@ function dlg.accept()
 end
 dlg.yes = button(dlg, ACCEPT or "Accept", 120, 22, dlg.accept)
 dlg.yes:SetPoint("BOTTOMRIGHT", dlg, "BOTTOM", -4, 14)
-dlg.yes:SetBackdropBorderColor(unpack(BORDER_HOVER)) -- the default button, as TUF marks it
-dlg.yes:SetScript("OnLeave", nil)
+if TUF then
+  dlg.yes:SetBackdropBorderColor(unpack(BORDER_HOVER)) -- the default button, as TUF marks it
+  dlg.yes:SetScript("OnLeave", nil)
+end
 dlg.no = button(dlg, CANCEL or "Cancel", 120, 22, function() dlg:Hide() end)
 dlg.no:SetPoint("BOTTOMLEFT", dlg, "BOTTOM", 4, 14)
 -- Esc closes only this dialog, Enter accepts; in combat the key can't be kept from the game.
@@ -541,8 +590,7 @@ end)
 local secLabel = text(sp)
 secLabel:SetPoint("TOPLEFT", 18, -92)
 secLabel:SetText(L["Silence for"])
-local secBox = CreateFrame("EditBox", nil, sp, "BackdropTemplate")
-flat(secBox, 0.08, 0.08, 0.09, 1)
+local secBox = editBox(sp)
 secBox:SetSize(44, 20)
 secBox:SetPoint("LEFT", secLabel, "RIGHT", 6, 0)
 local secLabel2 = text(sp)
@@ -604,8 +652,7 @@ local buttonsHead = heading(L["Minimap buttons"])
 -- search box on the heading's line (same look as the TUF trainer search)
 local query = ""
 local buttonsBox -- set below; the search box scrolls it back to the top
-local search = CreateFrame("EditBox", nil, f, "BackdropTemplate")
-flat(search, 0.08, 0.08, 0.09, 1)
+local search = editBox(f)
 search:SetSize(150, 20)
 search:SetPoint("TOPRIGHT", -14, y + 25)
 search:SetAutoFocus(false)
@@ -653,9 +700,11 @@ for i, t in ipairs(ns.AD_TYPES) do
     edRefresh()
   end)
   b:SetPoint("TOPLEFT", 14 + (i - 1) * 67, -34)
-  b:SetScript("OnLeave", function(self)
-    if edType ~= t then self:SetBackdropBorderColor(unpack(BORDER)) end
-  end)
+  if TUF then
+    b:SetScript("OnLeave", function(self)
+      if edType ~= t then self:SetBackdropBorderColor(unpack(BORDER)) end
+    end)
+  end
   b.type = t
   typeButtons[i] = b
 end
@@ -674,7 +723,8 @@ edRefresh = function()
   for _, b in ipairs(typeButtons) do
     local on = b.type == edType
     b.text:SetTextColor(1, on and 1 or 0.82, on and 1 or 0)
-    b:SetBackdropBorderColor(unpack(on and BORDER_HOVER or BORDER))
+    if TUF then b:SetBackdropBorderColor(unpack(on and BORDER_HOVER or BORDER))
+    elseif on then b:LockHighlight() else b:UnlockHighlight() end
   end
   edWords.edit:SetText(table.concat(db.adWords[edType.key] or edType.words, "\n"))
 end
