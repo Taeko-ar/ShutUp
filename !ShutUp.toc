@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: ShutUp
+## Notes: Silences addon startup spam and hides minimap buttons. Type /shutup
+## Notes-esES: Silencia el spam de inicio de los addons y oculta botones del minimapa. Escribe /shutup
+## Notes-esMX: Silencia el spam de inicio de los addons y oculta botones del minimapa. Escribe /shutup
+## Author: Taeko
+## Version: 0.9.6
+## X-Category: Chat & Communication
+## SavedVariables: ShutUpDB
+## IconTexture: Interface\Icons\Spell_Shadow_ImpPhaseShift
+
+Locale.lua
+Filter.lua
+ShutUp.lua

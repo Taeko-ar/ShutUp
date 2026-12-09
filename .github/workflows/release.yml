@@ -1,0 +1,85 @@
+name: Release Build
+
+on:
+  push:
+    branches:
+      - release
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: release
+          fetch-depth: 0
+
+      - name: Compute next version
+        id: next_version
+        env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          BUMP_TYPE="patch"
+          if [[ "$COMMIT_MSG" == *"#major"* ]]; then BUMP_TYPE="major"; fi
+          if [[ "$COMMIT_MSG" == *"#minor"* ]]; then BUMP_TYPE="minor"; fi
+          CURRENT=$(grep -m1 '^## Version:' '!ShutUp.toc' | sed 's/^## Version: *//' | tr -d '\r')
+          IFS=. read -r MAJOR MINOR PATCH <<< "$CURRENT"
+          case "$BUMP_TYPE" in
+            major) VERSION="$((MAJOR + 1)).0.0" ;;
+            minor) VERSION="$MAJOR.$((MINOR + 1)).0" ;;
+            patch) VERSION="$MAJOR.$MINOR.$((PATCH + 1))" ;;
+          esac
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Bump $BUMP_TYPE: $CURRENT -> $VERSION"
+
+      # Build before the version commit, so a failed build never burns a version.
+      - name: Build addon zip
+        env:
+          VERSION: ${{ steps.next_version.outputs.version }}
+        run: |
+          sed -i -E "s/^## Version: .*/## Version: $VERSION/" '!ShutUp.toc'
+          mkdir -p 'build/!ShutUp'
+          cp '!ShutUp.toc' LICENSE 'build/!ShutUp/'
+          grep -v '^##' '!ShutUp.toc' | tr -d '\r' | grep -v '^\s*$' | while read -r f; do
+            cp "$f" 'build/!ShutUp/'
+          done
+          cd build && zip -r "../ShutUp-v$VERSION.zip" '!ShutUp'
+
+      - name: Commit and push version
+        env:
+          VERSION: ${{ steps.next_version.outputs.version }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add '!ShutUp.toc'
+          git commit -m "Chore: bump version to $VERSION [skip ci]"
+          git push origin HEAD:release
+          git push origin HEAD:main || echo "No changes to push to main"
+
+      - name: Publish release with checksums
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.next_version.outputs.version }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          ZIP="ShutUp-v$VERSION.zip"
+          {
+            echo "$COMMIT_MSG"
+            echo
+            echo "### Release Checksums"
+            echo "Verified file integrity checksums for this release:"
+            echo
+            echo "| File Name | SHA-256 Checksum |"
+            echo "| --- | --- |"
+            echo "| \`$ZIP\` | \`$(sha256sum "$ZIP" | awk '{print $1}')\` |"
+          } > notes.txt
+          gh release create "v$VERSION" "$ZIP" \
+            --target "$(git rev-parse HEAD)" \
+            --title "Release v$VERSION" \
+            --notes-file notes.txt \
+            --repo "$GITHUB_REPOSITORY"

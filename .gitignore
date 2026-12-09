@@ -1,0 +1,9 @@
+# Only the release files go in the repo
+/*
+!/.gitignore
+!/.github/
+!/*.toc
+!/Locale.lua
+!/Filter.lua
+!/ShutUp.lua
+!/LICENSE
