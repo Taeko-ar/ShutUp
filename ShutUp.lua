@@ -595,7 +595,7 @@ end)
 -- messages silenced this session; right-click one to allow it
 heading(L["Startup messages"])
 local startupEdit = button(f, L["Edit"], 50, 20, function() togglePanel(sp) end)
-startupEdit:SetPoint("TOPRIGHT", -14, y + 25)
+startupEdit:SetPoint("TOPRIGHT", -38, y + 25) -- same column as the Chat Edit button (left of its +/- toggle)
 local silencedHead = heading("")
 local silencedBox = box(16, 8, initText, drawText)
 
@@ -689,7 +689,7 @@ ed:SetScript("OnShow", edRefresh)
 
 -- service ads, last so opening its list only makes the window taller
 heading(L["Chat"])
-local adsCheck, adsToggle, adsBaseH
+local adsCheck, adsToggle, adsBaseH, note
 local adChecks = {}
 local function refreshAds()
   for _, cb in ipairs(adChecks) do
@@ -699,7 +699,7 @@ local function refreshAds()
     cb.label:SetShown(db.adsOpen)
   end
   adsToggle.text:SetText(db.adsOpen and "-" or "+")
-  f:SetHeight(adsBaseH + (db.adsOpen and #adChecks * 26 or 0))
+  f:SetHeight(adsBaseH + note:GetStringHeight() + (db.adsOpen and #adChecks * 26 or 0))
 end
 adsCheck = check(14, L["Mute service ads (say, yell, channels)"], function(self)
   db.muteAds = self:GetChecked() and true or false
@@ -712,15 +712,17 @@ end)
 adsToggle:SetPoint("TOPRIGHT", -14, y + 28)
 local adsEdit = button(f, L["Edit"], 50, 20, function() togglePanel(ed) end)
 adsEdit:SetPoint("RIGHT", adsToggle, "LEFT", -4, 0)
-adsBaseH = -y + 30
+adsBaseH = -y + 18 -- plus the note's height (one or two lines)
 for _, t in ipairs(ns.AD_TYPES) do
   local cb = check(34, L[t.label], function(self) db.ads[t.key] = self:GetChecked() and true or false end)
   cb.key = t.key
   adChecks[#adChecks + 1] = cb
 end
 
-local note = text(f, "GameFontDisableSmall")
+note = text(f, "GameFontDisableSmall")
 note:SetPoint("BOTTOMLEFT", 14, 12)
+note:SetPoint("BOTTOMRIGHT", -14, 12) -- same side margins as the rest; long text wraps
+note:SetJustifyH("LEFT")
 note:SetText(L["Unchecked buttons stay hidden. Silence changes apply on next /reload."])
 
 refresh = function()
